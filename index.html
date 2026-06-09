@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>蓝天救援综合工具</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gcoord@0.3.1/dist/gcoord.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            blue: {
+              main: '#003A75',
+              light: '#0057A8',
+              pale: '#E5F0FF'
+            },
+            red: '#C93736',
+            gray: '#555555'
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #F5F7FA;
+      margin: 0;
+      padding: 0;
+    }
+    input, select, button, textarea {
+      font-size: 16px !important;
+    }
+    .form-item{margin-bottom:16px}
+    .form-item label{font-size:14px;color:#444;margin-bottom:6px;display:block;font-weight:500}
+    .form-item input,.form-item select{width:100%;border:1px solid #ddd;border-radius:10px;padding:12px 14px;background:#fff}
+    .person-card{background:#f5f9ff;border-radius:10px;padding:14px;margin-bottom:10px}
+    .person-item{display:flex;align-items:center;margin-bottom:8px}
+    .role{padding:4px 8px;border-radius:4px;color:#fff;font-size:12px;margin-right:8px;width:50px;text-align:center}
+    .role.driver{background:#003A75}
+    .role.co-driver{background:#D97706}
+    .role.member{background:#0063C8}
+    .del-btn{background:#C93736;color:white;border:none;padding:10px 12px;border-radius:8px}
+    .result-box{background:#fff;border-radius:12px;padding:16px;min-height:100px;white-space:pre-line}
+    .tab-btn{padding:10px 0.5rem;border-radius:8px;border:1px solid #ddd;background:#fff}
+    .tab-btn.active{background:#003A75;color:#fff;border-color:#003A75}
+    .hidden-block{display:none}
+  </style>
+</head>
+
+<body class="bg-slate-50 text-gray-800">
+<div id="app" class="w-full max-w-[480px] mx-auto pb-20 px-4">
+
+  <!-- 首页 -->
+  <div id="page-home" class="block pt-6">
+    <div class="text-center mb-6">
+      <h1 class="text-[22px] font-bold text-blue-main">蓝天救援综合工具</h1>
+      <p class="text-sm text-gray mt-1">BSR Rescue Tools</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div onclick="go('coord')" class="bg-white rounded-xl p-5 shadow flex flex-col items-center justify-center h-[140px] cursor-pointer">
+        <div class="text-blue-main font-bold text-lg">坐标转换</div>
+        <p class="text-xs text-gray mt-2 text-center">GPS/高德/百度互转</p>
+      </div>
+      <div onclick="go('reply')" class="bg-white rounded-xl p-5 shadow flex flex-col items-center justify-center h-[140px] cursor-pointer">
+        <div class="text-blue-main font-bold text-lg">信息回传</div>
+        <p class="text-xs text-gray mt-2 text-center">标准多场景信息回传生成</p>
+      </div>
+      <div onclick="go('water')" class="bg-white rounded-xl p-5 shadow flex flex-col items-center justify-center h-[140px] cursor-pointer">
+        <div class="text-blue-main font-bold text-lg">舟艇救援测算</div>
+        <p class="text-xs text-gray mt-2 text-center">舟艇救援测算</p>
+      </div>
+      <div onclick="go('high')" class="bg-white rounded-xl p-5 shadow flex flex-col items-center justify-center h-[140px] cursor-pointer">
+        <div class="text-blue-main font-bold text-lg">绳索受力测算</div>
+        <p class="text-xs text-gray mt-2 text-center">绳索受力测算</p>
+      </div>
+    </div>
+
+    <p class="text-xs text-gray-500 text-center mt-10">仅用于参考 · 现场以指挥安排为准</p>
+  </div>
+
+  <!-- 【重构优化后】坐标转换页面 -->
+  <div id="page-coord" class="hidden pt-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-[18px] font-bold text-blue-main">坐标转换（WGS84/GCJ02/BD09）</h2>
+      <button onclick="home()" class="text-sm text-blue-main px-4 py-2 bg-blue-pale rounded-lg">← 返回</button>
+    </div>
+
+    <!-- 定位与清空行 -->
+    <div class="grid grid-cols-2 gap-2 mb-4">
+      <button onclick="getCurrentLocation()" class="bg-blue-main text-white py-3 rounded-xl">获取本机经纬度(WGS84)</button>
+      <button onclick="clearAllCoord()" class="bg-slate-300 py-3 rounded-xl">清空全部坐标</button>
+    </div>
+
+    <!-- 十进制度输入区 -->
+    <div class="bg-white rounded-xl p-4 mb-4">
+      <div class="grid grid-cols-2 gap-3 mb-3">
+        <div class="form-item mb-0">
+          <label>源坐标系</label>
+          <select id="c-from">
+            <option value="WGS84">WGS84 GPS原始</option>
+            <option value="GCJ02">GCJ02 高德/腾讯</option>
+            <option value="BD09">BD09 百度地图</option>
+          </select>
+        </div>
+        <div class="form-item mb-0">
+          <label>目标坐标系</label>
+          <select id="c-to">
+            <option value="GCJ02">GCJ02 高德/腾讯</option>
+            <option value="WGS84">WGS84 GPS原始</option>
+            <option value="BD09">BD09 百度地图</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-item">
+        <label>纬度（十进制度 -90~90）</label>
+        <input type="number" step="0.0000001" id="c-lat" placeholder="例：45.701234">
+      </div>
+      <div class="form-item">
+        <label>经度（十进制度 -180~180）</label>
+        <input type="number" step="0.0000001" id="c-lng" placeholder="例：126.634567">
+      </div>
+    </div>
+
+    <!-- 度分秒互转输入 -->
+    <div class="grid grid-cols-2 gap-2 mb-3">
+      <input id="dms-lat" placeholder="纬度 D°M'S''" class="border border-gray-200 rounded-lg p-3">
+      <input id="dms-lng" placeholder="经度 D°M'S''" class="border border-gray-200 rounded-lg p-3">
+    </div>
+    <div class="grid grid-cols-2 gap-2 mb-4">
+      <button onclick="degToDmsConvert()" class="bg-blue-pale text-blue-main py-3 rounded-xl">十进制度 → 度分秒</button>
+      <button onclick="dmsToDegConvert()" class="bg-blue-pale text-blue-main py-3 rounded-xl">度分秒 → 十进制度</button>
+    </div>
+
+    <!-- 核心转换与回填 -->
+    <button onclick="runCoordTransform()" class="w-full bg-blue-main text-white py-3 rounded-xl mb-3">执行坐标系转换</button>
+    <button onclick="fillResultToInput()" class="w-full bg-blue-light text-white py-3 rounded-xl mb-4">转换结果回填输入框</button>
+
+    <!-- 单一复制按钮 -->
+    <button onclick="copyAllResult()" class="w-full bg-slate-200 py-3 rounded-xl mb-4">复制全部坐标结果</button>
+
+    <!-- KML导出区域 -->
+    <div class="form-item">
+      <label>KML点位名称</label>
+      <input id="kml-name" value="救援现场点位" placeholder="自定义点位名称">
+    </div>
+    <button onclick="exportKmlFile()" class="w-full bg-green-600 text-white py-3 rounded-xl mb-4">导出KML文件（奥维/谷歌地球）</button>
+
+    <!-- 结果展示框 -->
+    <div class="result-box" id="c-result">转换结果将展示在此处</div>
+  </div>
+
+  <!-- 信息回传 -->
+  <div id="page-reply" class="hidden pt-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-[18px] font-bold text-blue-main">信息回传</h2>
+      <button onclick="home()" class="text-sm text-blue-main px-4 py-2 bg-blue-pale rounded-lg">← 返回</button>
+    </div>
+
+    <div class="grid grid-cols-4 gap-1 mb-4">
+      <button class="tab-btn active" data-type="start" onclick="switchType('start')">出发</button>
+      <button class="tab-btn" data-type="arrive" onclick="switchType('arrive')">到达</button>
+      <button class="tab-btn" data-type="leave" onclick="switchType('leave')">撤离</button>
+      <button class="tab-btn" data-type="end" onclick="switchType('end')">结束</button>
+    </div>
+    <input type="hidden" id="msgType" value="start">
+
+    <div class="form-item">
+      <label>出行方式</label>
+      <select id="travelMode" onchange="toggleTravelBlock();resetPersonLabel()">
+        <option value="car">汽车</option>
+        <option value="train">火车</option>
+        <option value="plane">飞机</option>
+        <option value="walk">无交通工具</option>
+      </select>
+    </div>
+
+    <div class="form-item">
+      <label>队伍简称（联合救援填写，本队救援留空）</label>
+      <input id="teamShort" placeholder="例：哈尔滨队">
+    </div>
+
+    <div id="block-car">
+      <div class="form-item">
+        <label>分组名称（搜救小组名称，本队救援留空）</label>
+        <input id="groupCar" placeholder="1、2">
+      </div>
+      <div class="form-item">
+        <label>车牌号码（离开市区填写，市区行动留空）</label>
+        <input id="plateNum" placeholder="黑A12345">
+      </div>
+    </div>
+
+    <div id="block-train" class="hidden-block">
+      <div class="form-item">
+        <label>车次号</label>
+        <input id="trainNo" placeholder="G789">
+      </div>
+      <div class="form-item">
+        <label>分组名称</label>
+        <input id="groupTrain" placeholder="一组">
+      </div>
+    </div>
+
+    <div id="block-plane" class="hidden-block">
+      <div class="form-item">
+        <label>航班号</label>
+        <input id="planeNo" placeholder="MU567">
+      </div>
+      <div class="form-item">
+        <label>分组名称</label>
+        <input id="groupPlane" placeholder="一组">
+      </div>
+    </div>
+
+    <div id="block-walk" class="hidden-block">
+      <div class="form-item">
+        <label>分组名称</label>
+        <input id="groupWalk" placeholder="单人/一组">
+      </div>
+    </div>
+
+    <div class="form-item">
+      <label>出发/到达时间（24小时制）</label>
+      <input type="time" id="reportTime">
+    </div>
+
+    <div class="form-item">
+      <label>随行人员名单</label>
+      <div class="person-card" id="personContainer">
+        <div class="person-item">
+          <span class="role driver">司机</span>
+          <input class="name-input flex-1 ml-2" placeholder="填写姓名">
+        </div>
+        <div class="person-item">
+          <span class="role co-driver">副驾</span>
+          <input class="name-input flex-1 ml-2" placeholder="填写副驾姓名">
+        </div>
+      </div>
+      <button onclick="addMember()" class="w-full border border-dashed border-blue-main text-blue-main py-3 rounded-xl mt-3">+ 添加队员</button>
+    </div>
+
+    <div id="box-start">
+      <div class="form-item">
+        <label>出发地点</label>
+        <input id="locStart" placeholder="出发位置">
+      </div>
+      <div class="form-item">
+        <label>前往地点</label>
+        <input id="locTo" placeholder="目标位置">
+      </div>
+      <div class="form-item">
+        <label>任务名称</label>
+        <input id="taskName" placeholder="救援/搜寻/打捞">
+      </div>
+    </div>
+
+    <div id="box-arrive" class="hidden-block">
+      <div class="form-item">
+        <label>到达地点</label>
+        <input id="locArrive" placeholder="抵达位置">
+      </div>
+    </div>
+
+    <div id="box-leave" class="hidden-block">
+      <div class="form-item">
+        <label>撤离起点</label>
+        <input id="locLeaveFrom" placeholder="撤离位置">
+      </div>
+      <div class="form-item">
+        <label>返回地点</label>
+        <input id="locBack" placeholder="返回位置">
+      </div>
+    </div>
+
+    <div id="box-end" class="hidden-block">
+      <div class="form-item">
+        <label>到达地点</label>
+        <input id="locEndArrive" placeholder="结束抵达位置">
+      </div>
+      <div class="form-item">
+        <label>今日任务内容</label>
+        <input id="endTask" placeholder="水域搜寻、山地救援">
+      </div>
+    </div>
+
+    <button onclick="generateMessage()" class="w-full bg-blue-main text-white py-3 rounded-xl mt-4">生成标准信息</button>
+    <div class="bg-blue-pale rounded-xl p-4 mt-4 min-h-[60px]" id="resultBox">等待生成...</div>
+    <button onclick="copyToClipboard()" class="w-full bg-black text-white py-3 rounded-xl mt-3">一键复制发送</button>
+  </div>
+
+  <!-- 水域救援 -->
+  <div id="page-water" class="hidden pt-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-[18px] font-bold text-blue-main">水域救援计算器</h2>
+      <button onclick="home()" class="text-sm text-blue-main px-4 py-2 bg-blue-pale rounded-lg">← 返回</button>
+    </div>
+
+    <div class="bg-white rounded-xl p-4 mb-4">
+      <div class="form-item">
+        <label>水流速度 (m/s)</label>
+        <input type="number" step="0.1" min="0" value="1.0" id="w-flow">
+      </div>
+      <div class="form-item">
+        <label>直线救援距离 (m)</label>
+        <input type="number" min="0" value="50" id="w-dist">
+      </div>
+      <div class="form-item">
+        <label>救援人员游泳速度 (m/s)</label>
+        <input type="number" step="0.1" min="0" value="1.2" id="w-swim">
+      </div>
+      <div class="form-item">
+        <label>冲锋舟静水速度 (m/s)</label>
+        <input type="number" step="0.1" min="0" value="4.0" id="w-boat">
+      </div>
+      <div class="form-item">
+        <label>落水者漂浮速度 (m/s)</label>
+        <input type="number" step="0.1" min="0" value="0.8" id="w-float">
+      </div>
+      <div class="form-item">
+        <label>安全救援时长阈值 (s)</label>
+        <input type="number" min="0" value="120" id="w-limit">
+      </div>
+    </div>
+
+    <button onclick="calcWaterFull()" class="w-full bg-blue-main text-white py-3 rounded-xl mb-4">一键计算全部救援参数</button>
+    <div class="result-box" id="w-result">水域计算结果展示</div>
+    <p class="text-xs text-red mt-2">⚠️ 理论数值仅供参考，激流暗涡会改变实际救援时间，优先舟艇作业</p>
+  </div>
+
+  <!-- 高空救援 -->
+  <div id="page-high" class="hidden pt-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-[18px] font-bold text-blue-main">高空救援受力计算器</h2>
+      <button onclick="home()" class="text-sm text-blue-main px-4 py-2 bg-blue-pale rounded-lg">← 返回</button>
+    </div>
+
+    <div class="bg-white rounded-xl p-4 mb-4">
+      <div class="form-item">
+        <label>救援垂直高度 (m)</label>
+        <input type="number" min="0" value="20" id="h-height">
+      </div>
+      <div class="form-item">
+        <label>被救人员体重 (kg)</label>
+        <input type="number" min="20" value="70" id="h-weight">
+      </div>
+      <div class="form-item">
+        <label>绳索安全系数（最低3）</label>
+        <input type="number" step="0.1" min="3" value="5" id="h-safeFactor">
+      </div>
+      <div class="form-item">
+        <label>匀速下降速度 (m/s)</label>
+        <input type="number" step="0.1" min="0.2" value="0.8" id="h-downSpeed">
+      </div>
+      <div class="form-item">
+        <label>缓冲坠落高度(m，无坠落填0)</label>
+        <input type="number" step="0.1" min="0" value="0" id="h-fallH">
+      </div>
+      <div class="form-item">
+        <label>救援装备自重(kg)</label>
+        <input type="number" min="0" value="8" id="h-equip">
+      </div>
+    </div>
+
+    <button onclick="calcHighFull()" class="w-full bg-blue-main text-white py-3 rounded-xl mb-4">计算高空受力与绳长参数</button>
+    <div class="result-box" id="h-result">高空受力计算结果展示</div>
+    <p class="text-xs text-red mt-2">⚠️ 高空必须双锚点、全身安全带、专业制动器材，不可只依赖计算</p>
+  </div>
+
+</div>
+
+<script>
+// 全局坐标缓存
+let coordResultText = "";
+let outLat = 0, outLng = 0;
+let dmsLatStr = "", dmsLngStr = "";
+
+// 页面公共切换
+function go(pageName) {
+  document.querySelectorAll('[id^="page-"]').forEach(el => el.classList.add('hidden'));
+  document.getElementById(`page-${pageName}`).classList.remove('hidden');
+}
+function home() { go('home'); }
+
+// ====================== 坐标转换【重构公共工具函数】 ======================
+/** 数值范围校验 */
+function isValidLat(lat) { return !isNaN(lat) && lat >= -90 && lat <= 90; }
+function isValidLng(lng) { return !isNaN(lng) && lng >= -180 && lng <= 180; }
+
+/** 十进制度 转 度分秒 公共函数 */
+function deg2dms(degNum) {
+  const sign = degNum >= 0 ? "" : "-";
+  const absDeg = Math.abs(degNum);
+  const d = Math.floor(absDeg);
+  const m = Math.floor((absDeg - d) * 60);
+  const s = ((absDeg - d - m / 60) * 3600).toFixed(2);
+  return `${sign}${d}°${m}'${s}"`;
+}
+
+/** 度分秒 转 十进制度 公共函数 */
+function dms2deg(dmsStr) {
+  const nums = dmsStr.match(/-?\d+\.?\d*/g);
+  if (!nums || nums.length < 2) return NaN;
+  const d = Number(nums[0]);
+  const m = Number(nums[1] || 0);
+  const s = Number(nums[2] || 0);
+  return d + m / 60 + s / 3600;
+}
+
+/** 清空所有坐标输入 */
+function clearAllCoord() {
+  document.getElementById('c-lat').value = '';
+  document.getElementById('c-lng').value = '';
+  document.getElementById('dms-lat').value = '';
+  document.getElementById('dms-lng').value = '';
+  document.getElementById('c-result').innerText = '已清空所有坐标';
+  coordResultText = '';
+  outLat = outLng = 0;
+  dmsLatStr = dmsLngStr = '';
+}
+
+/** 获取GPS定位 */
+function getCurrentLocation() {
+  const resBox = document.getElementById('c-result');
+  if (!navigator.geolocation) {
+    resBox.innerText = "❌ 设备无地理定位支持";
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const lat = Number(pos.coords.latitude.toFixed(6));
+      const lng = Number(pos.coords.longitude.toFixed(6));
+      document.getElementById('c-lat').value = lat;
+      document.getElementById('c-lng').value = lng;
+      resBox.innerText = `✅ GPS(WGS84)获取成功\n纬度:${lat}\n经度:${lng}`;
+    },
+    (err) => {
+      let msg = "定位失败：";
+      if (err.code === 1) msg += "权限被拒绝，请开启位置";
+      else if (err.code === 2) msg += "无卫星信号";
+      else msg += err.message;
+      resBox.innerText = msg;
+    },
+    { enableHighAccuracy: true, timeout: 8000 }
+  );
+}
+
+/** 执行坐标系互转核心 */
+function runCoordTransform() {
+  const resBox = document.getElementById('c-result');
+  const from = document.getElementById('c-from').value;
+  const to = document.getElementById('c-to').value;
+  const lat = parseFloat(document.getElementById('c-lat').value);
+  const lng = parseFloat(document.getElementById('c-lng').value);
+
+  // 校验
+  if (!isValidLat(lat) || !isValidLng(lng)) {
+    resBox.innerText = "❌ 坐标数值无效！纬度-90~90，经度-180~180";
+    coordResultText = "";
+    return;
+  }
+  if (from === to) {
+    resBox.innerText = "⚠️ 源坐标系与目标坐标系一致，无需转换";
+    coordResultText = "";
+    return;
+  }
+
+  // gcoord转换
+  const [newLng, newLat] = gcoord.transform([lng, lat], from, to);
+  outLat = Number(newLat.toFixed(6));
+  outLng = Number(newLng.toFixed(6));
+  dmsLatStr = deg2dms(outLat);
+  dmsLngStr = deg2dms(outLng);
+
+  coordResultText = `✅ ${from} → ${to}
+十进制度：
+纬度：${outLat}
+经度：${outLng}
+度分秒：
+${dmsLatStr}
+${dmsLngStr}`;
+  resBox.innerText = coordResultText;
+}
+
+/** 转换结果回填到十进制度输入框 */
+function fillResultToInput() {
+  if (outLat === 0 && outLng === 0) {
+    alert("请先执行坐标转换");
+    return;
+  }
+  document.getElementById('c-lat').value = outLat;
+  document.getElementById('c-lng').value = outLng;
+  document.getElementById('dms-lat').value = dmsLatStr;
+  document.getElementById('dms-lng').value = dmsLngStr;
+  document.getElementById('c-result').innerText += "\n✅ 结果已回填输入框";
+}
+
+/** 十进制度转度分秒按钮 */
+function degToDmsConvert() {
+  const lat = parseFloat(document.getElementById('c-lat').value);
+  const lng = parseFloat(document.getElementById('c-lng').value);
+  if (!isValidLat(lat) || !isValidLng(lng)) {
+    alert("请先填写有效的十进制度坐标");
+    return;
+  }
+  document.getElementById('dms-lat').value = deg2dms(lat);
+  document.getElementById('dms-lng').value = deg2dms(lng);
+}
+
+/** 度分秒转十进制度按钮 */
+function dmsToDegConvert() {
+  const latDms = document.getElementById('dms-lat').value.trim();
+  const lngDms = document.getElementById('dms-lng').value.trim();
+  const lat = dms2deg(latDms);
+  const lng = dms2deg(lngDms);
+  if (!isValidLat(lat) || !isValidLng(lng)) {
+    alert("度分秒格式错误，示例：45°12'30.12\"");
+    return;
+  }
+  document.getElementById('c-lat').value = lat.toFixed(6);
+  document.getElementById('c-lng').value = lng.toFixed(6);
+}
+
+// 单一复制总函数
+function copyAllResult() {
+  if (!coordResultText) { alert("请先执行坐标转换"); return; }
+  navigator.clipboard.writeText(coordResultText).then(() => alert("全部坐标信息已复制"));
+}
+
+// 导出KML
+function exportKmlFile() {
+  if (outLat === 0 && outLng === 0) {
+    alert("无有效转换坐标，请先执行坐标系转换");
+    return;
+  }
+  const name = document.getElementById('kml-name').value.trim() || "救援点位";
+  const kml = `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Placemark>
+    <name>${name}</name>
+    <description>
+坐标信息：
+纬度${outLat} 经度${outLng}
+度分秒${dmsLatStr} ${dmsLngStr}
+    </description>
+    <Point>
+      <coordinates>${outLng},${outLat},0</coordinates>
+    </Point>
+  </Placemark>
+</kml>`;
+  const blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name}.kml`;
+  a.click();
+}
+
+// ====================== 信息回传逻辑（原样保留修正语序版） ======================
+function switchType(type){
+  document.getElementById('msgType').value = type;
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.classList.remove('active');
+    if(btn.dataset.type === type) btn.classList.add('active');
+  })
+  document.getElementById('box-start').classList.add('hidden-block');
+  document.getElementById('box-arrive').classList.add('hidden-block');
+  document.getElementById('box-leave').classList.add('hidden-block');
+  document.getElementById('box-end').classList.add('hidden-block');
+  document.getElementById('box-'+type).classList.remove('hidden-block');
+}
+function toggleTravelBlock(){
+  const mode = document.getElementById('travelMode').value;
+  document.getElementById('block-car').classList.add('hidden-block');
+  document.getElementById('block-train').classList.add('hidden-block');
+  document.getElementById('block-plane').classList.add('hidden-block');
+  document.getElementById('block-walk').classList.add('hidden-block');
+  if(mode === 'car') document.getElementById('block-car').classList.remove('hidden-block');
+  if(mode === 'train') document.getElementById('block-train').classList.remove('hidden-block');
+  if(mode === 'plane') document.getElementById('block-plane').classList.remove('hidden-block');
+  if(mode === 'walk') document.getElementById('block-walk').classList.remove('hidden-block');
+  resetPersonLabel();
+}
+function resetPersonLabel(){
+  const mode = document.getElementById('travelMode').value;
+  const items = document.querySelectorAll('#personContainer .person-item');
+  items.forEach((item,idx)=>{
+    const tag = item.querySelector('.role');
+    if(mode === 'car'){
+      if(idx===0){tag.textContent='驾驶员';tag.className='role driver'}
+      else if(idx===1){tag.textContent='副驾';tag.className='role co-driver'}
+      else {tag.textContent=`队员${idx-1}`;tag.className='role member'}
+    }else{
+      if(idx===0){tag.textContent='负责人';tag.className='role driver'}
+      else if(idx===1){tag.textContent='信息员';tag.className='role co-driver'}
+      else {tag.textContent=`队员${idx-1}`;tag.className='role member'}
+    }
+  })
+}
+window.onload = function() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('reportTime').value = h+':'+m;
+  toggleTravelBlock();
+};
+function addMember() {
+  const container = document.getElementById('personContainer');
+  const count = container.querySelectorAll('.person-item').length;
+  const div = document.createElement('div');
+  div.className = 'person-item';
+  div.innerHTML = `<span class="role member">队员${count-1}</span><input class="name-input flex-1 ml-2" placeholder="姓名"><button class="del-btn ml-2" onclick="removeMember(this)">删</button>`;
+  container.appendChild(div);
+  resetPersonLabel();
+}
+function removeMember(btn) {
+  btn.parentElement.remove();
+  resetPersonLabel();
+}
+function autoCorrectText(text) {
+  let corrected = text;
+  const typoMap = {
+    '渔证':'渔政','鱼政':'渔政','渔正':'渔政','马头':'码头','玛头':'码头',
+    '以达':'已达','已达道':'已到达','到答':'到达','到打':'到达'
+  };
+  for(let [k,v] of Object.entries(typoMap)) corrected=corrected.replace(new RegExp(k,'g'),v);
+  corrected=corrected.replace(/\s+/g,'').replace(/,/g,'，').replace(/\./g,'。');
+  corrected=corrected.replace(/([。，、]){2,}/g,'$1');
+  return corrected;
+}
+function generateMessage() {
+  document.getElementById('resultBox').innerText = "生成中...";
+  const type = document.getElementById('msgType').value;
+  const time = document.getElementById('reportTime').value.trim();
+  const teamShort = document.getElementById('teamShort').value.trim();
+  const travel = document.getElementById('travelMode').value;
+  if(!time){alert("请填写时间");document.getElementById('resultBox').innerText="等待生成...";return;}
+  let nameList = [];
+  document.querySelectorAll('.name-input').forEach(inp=>{
+    let n = inp.value.trim();
+    if(n) nameList.push(n);
+  })
+  if(nameList.length===0){alert("至少填写一人姓名");document.getElementById('resultBox').innerText="等待生成...";return;}
+  const totalNum = nameList.length;
+  const nameStr = nameList.join('、');
+  let prefixTag = "";
+  if(travel === 'car'){
+    let groupTxt = document.getElementById('groupCar').value.trim();
+    const plate = document.getElementById('plateNum').value.trim();
+    let carTag = groupTxt || '';
+    if(teamShort && carTag) carTag = teamShort + carTag;
+    if(teamShort && !carTag) carTag = teamShort;
+    prefixTag = `${carTag}${nameStr}${plate?`（${plate}）`:''} 1车${totalNum}人`;
+  }else if(travel === 'train'){
+    const trainNo = document.getElementById('trainNo').value.trim();
+    if(!trainNo){alert("火车必须填写车次");document.getElementById('resultBox').innerText="等待生成...";return;}
+    let groupTxt = document.getElementById('groupTrain').value.trim();
+    let tag = groupTxt || '';
+    if(teamShort && tag) tag = teamShort + tag;
+    if(teamShort && !tag) tag = teamShort;
+    prefixTag = `${tag}${nameStr} ${totalNum}人 乘坐${trainNo}次列车`;
+  }else if(travel === 'plane'){
+    const planeNo = document.getElementById('planeNo').value.trim();
+    if(!planeNo){alert("飞机必须填写航班号");document.getElementById('resultBox').innerText="等待生成...";return;}
+    let groupTxt = document.getElementById('groupPlane').value.trim();
+    let tag = groupTxt || '';
+    if(teamShort && tag) tag = teamShort + tag;
+    if(teamShort && !tag) tag = teamShort;
+    prefixTag = `${tag}${nameStr} ${totalNum}人 乘坐${planeNo}次航班`;
+  }else if(travel === 'walk'){
+    let groupTxt = document.getElementById('groupWalk').value.trim();
+    let tag = groupTxt || '';
+    if(teamShort && tag) tag = teamShort + tag;
+    if(teamShort && !tag) tag = teamShort;
+    prefixTag = `${tag}${nameStr} ${totalNum}人`;
+  }
+  let content = "";
+  if(type === 'start'){
+    const sLoc = document.getElementById('locStart').value.trim();
+    const tLoc = document.getElementById('locTo').value.trim();
+    const task = document.getElementById('taskName').value.trim();
+    if(!sLoc||!tLoc||!task){alert("出发地、目的地、任务全部必填");document.getElementById('resultBox').innerText="等待生成...";return;}
+    content = `【信息回传】 ${time} ${prefixTag}从${sLoc}出发，前往${tLoc}参加${task}。`;
+  }else if(type === 'arrive'){
+    const arrLoc = document.getElementById('locArrive').value.trim();
+    if(!arrLoc){alert("到达地点必填");document.getElementById('resultBox').innerText="等待生成...";return;}
+    content = `【信息回传】 ${time} ${prefixTag}到达${arrLoc}。`;
+  }else if(type === 'leave'){
+    const lFrom = document.getElementById('locLeaveFrom').value.trim();
+    const backLoc = document.getElementById('locBack').value.trim();
+    if(!lFrom||!backLoc){alert("撤离起点、返回地点必填");document.getElementById('resultBox').innerText="等待生成...";return;}
+    content = `【信息回传】 ${time} ${prefixTag}从${lFrom}撤离，返回${backLoc}。`;
+  }else if(type === 'end'){
+    const endArr = document.getElementById('locEndArrive').value.trim();
+    const endTask = document.getElementById('endTask').value.trim();
+    if(!endArr||!endTask){alert("抵达地点、今日任务必填");document.getElementById('resultBox').innerText="等待生成...";return;}
+    content = `【信息回传】 ${time} ${prefixTag}到达${endArr}，结束今日${endTask}任务。`;
+  }
+  const final = autoCorrectText(content);
+  document.getElementById('resultBox').innerText = final;
+}
+function copyToClipboard() {
+  const txt = document.getElementById('resultBox').innerText;
+  if(txt === "等待生成..." || txt === "生成中..."){alert("请先生成信息");return;}
+  navigator.clipboard.writeText(txt).then(()=>alert("复制成功，可直接粘贴微信群")).catch(()=>alert("复制失败，请手动复制：\n"+txt));
+}
+
+// ====================== 水域、高空计算完全保留原版无改动 ======================
+function calcWaterFull() {
+  const flow = Number(document.getElementById('w-flow').value);
+  const dist = Number(document.getElementById('w-dist').value);
+  const swimV = Number(document.getElementById('w-swim').value);
+  const boatV = Number(document.getElementById('w-boat').value);
+  const floatV = Number(document.getElementById('w-float').value);
+  const timeLimit = Number(document.getElementById('w-limit').value);
+  if(dist<=0||flow<0||swimV<=0||boatV<=0){
+    document.getElementById('w-result').innerText = "❌ 距离、速度数值必须大于0";
+    return;
+  }
+  const manNetV = swimV - flow;
+  const manTime = manNetV > 0 ? (dist / manNetV).toFixed(1) : "无法逆流横渡";
+  const boatNetV = boatV - flow;
+  const boatTime = boatNetV >0 ? (dist / boatNetV).toFixed(1) : "舟艇无法抵达";
+  const driftMax = (flow * timeLimit).toFixed(1);
+  let riskTip = "";
+  if(manNetV <=0) riskTip += "⚠️ 人力游泳完全无法对抗水流，禁止单人下水\n";
+  if(boatNetV <=0) riskTip += "⚠️ 冲锋舟速度小于水流，无法逆流接近\n";
+  if(boatTime!=="无法抵达" && Number(boatTime) > timeLimit) riskTip += "⚠️ 舟艇抵达时间超出安全救援阈值\n";
+  const resText = `=== 水域救援计算结果 ===
+直线救援距离：${dist} m
+水流流速：${flow} m/s
+人员横渡净速：${manNetV>0?manNetV.toFixed(2):0} m/s | 抵达耗时：${manTime}秒
+冲锋舟净速：${boatNetV>0?boatNetV.toFixed(2):0} m/s | 抵达耗时：${boatTime}秒
+落水者${timeLimit}秒内最大漂流距离：${driftMax} m
+${riskTip||"✅ 基础速度条件满足，优先舟艇作业"}`;
+  document.getElementById('w-result').innerText = resText;
+}
+function calcHighFull() {
+  const h = Number(document.getElementById('h-height').value);
+  const weight = Number(document.getElementById('h-weight').value);
+  const safeFac = Number(document.getElementById('h-safeFactor').value);
+  const downV = Number(document.getElementById('h-downSpeed').value);
+  const fallH = Number(document.getElementById('h-fallH').value);
+  const equipW = Number(document.getElementById('h-equip').value);
+  const g = 9.8;
+  if(h<=0||weight<=0||safeFac<3||downV<=0){
+    document.getElementById('h-result').innerText = "❌ 高度/体重>0；安全系数最低3；下降速度>0.2";
+    return;
+  }
+  const totalMass = weight + equipW;
+  const staticForce = totalMass * g;
+  const minBreakForce = staticForce * safeFac;
+  const totalDownTime = (h / downV).toFixed(1);
+  const safeRopeLen = Math.ceil(h * 1.5);
+  let impactForce = staticForce;
+  let fallTip = "无自由坠落，匀速下降无冲击";
+  if(fallH > 0){
+    const impactK = 1.8;
+    impactForce = staticForce * impactK;
+    fallTip = `存在${fallH}m坠落，冲击拉力放大${impactK}倍`;
+  }
+  const resText = `=== 高空救援受力参数 ===
+救援垂直高度：${h} m
+人员+装备总质量：${totalMass} kg
+静态绳索拉力：${staticForce.toFixed(0)} N
+要求绳索最小破断拉力：≥${minBreakForce.toFixed(0)} N（安全系数${safeFac}）
+匀速下降总时长：${totalDownTime} 秒
+建议绳索最小长度：${safeRopeLen} m
+冲击受力：${impactForce.toFixed(0)} N
+备注：${fallTip}`;
+  document.getElementById('h-result').innerText = resText;
+}
+</script>
+</body>
+</html>
